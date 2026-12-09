@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EV Charging Station Usage & Load Analytics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <!-- Header -->
+  <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold text-emerald-400 tracking-tight">⚡ EV Charging Station Usage & Load Analytics</h1>
+        <p class="text-xs text-slate-400">DBMS Micro Project • Python Flask • Raw SQLite (3NF + 4 Views) • Chart.js</p>
+      </div>
+      <nav class="flex gap-2">
+        <button onclick="switchTab('operations')" id="tab-btn-operations"
+          class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-emerald-500 text-slate-950 transition">
+          Live Operations
+        </button>
+        <button onclick="switchTab('analytics')" id="tab-btn-analytics"
+          class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+          Analytics Charts
+        </button>
+        <button onclick="switchTab('viva')" id="tab-btn-viva"
+          class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+          SQL Queries &amp; Schema
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <p class="text-xs text-slate-400 uppercase">Total Sessions</p>
+        <p id="kpi-sessions" class="text-2xl font-bold text-white mt-1">--</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <p class="text-xs text-slate-400 uppercase">Total Energy</p>
+        <p id="kpi-energy" class="text-2xl font-bold text-emerald-400 mt-1">-- kWh</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <p class="text-xs text-slate-400 uppercase">Total Revenue</p>
+        <p id="kpi-revenue" class="text-2xl font-bold text-sky-400 mt-1">₹--</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <p class="text-xs text-slate-400 uppercase">Max Peak Load</p>
+        <p id="kpi-peak" class="text-2xl font-bold text-amber-400 mt-1">-- kW</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <p class="text-xs text-slate-400 uppercase">Active Stations</p>
+        <p id="kpi-stations" class="text-2xl font-bold text-purple-400 mt-1">--</p>
+      </div>
+    </section>
+
+    <!-- TAB 1: Live Operations -->
+    <section id="tab-operations" class="tab-panel grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Add Session Form -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 h-fit">
+        <h2 class="text-lg font-semibold text-white mb-4">Log Charging Session</h2>
+        <form id="session-form" class="space-y-4">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Charger (Station • Connector)</label>
+            <select id="form-charger" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Vehicle (Owner • Plate)</label>
+            <select id="form-vehicle" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Tariff Plan</label>
+            <select id="form-tariff" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white"></select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Energy (kWh)</label>
+              <input id="form-energy" type="number" step="0.1" min="1" value="32.5" required
+                class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Peak Load (kW)</label>
+              <input id="form-peak" type="number" step="0.1" min="1" value="58.0" required
+                class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Payment Status</label>
+            <select id="form-status" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+              <option value="Paid">Paid</option>
+              <option value="Pending">Pending</option>
+              <option value="Failed">Failed</option>
+            </select>
+          </div>
+          <button type="submit"
+            class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-2.5 rounded-lg text-sm transition">
+            + Record Session
+          </button>
+          <p id="form-msg" class="text-xs text-emerald-400 hidden"></p>
+        </form>
+      </div>
+
+      <!-- Live Sessions Table -->
+      <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5 overflow-hidden">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-semibold text-white">Recent Charging Sessions</h2>
+          <span class="text-xs text-slate-400">Source: <code class="text-emerald-400">v_user_charging_history</code></span>
+        </div>
+        <div class="overflow-x-auto max-h-[520px] overflow-y-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="text-xs uppercase text-slate-400 bg-slate-800/70 sticky top-0">
+              <tr>
+                <th class="px-3 py-2.5">ID</th>
+                <th class="px-3 py-2.5">Driver &amp; Vehicle</th>
+                <th class="px-3 py-2.5">Station</th>
+                <th class="px-3 py-2.5">kWh</th>
+                <th class="px-3 py-2.5">Cost</th>
+                <th class="px-3 py-2.5">Status</th>
+                <th class="px-3 py-2.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="sessions-tbody" class="divide-y divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Analytics Charts -->
+    <section id="tab-analytics" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h3 class="text-base font-semibold text-white mb-3">Hourly Load Profile (kWh &amp; Avg Peak kW)</h3>
+          <canvas id="chart-hourly" height="140"></canvas>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h3 class="text-base font-semibold text-white mb-3">Station Energy Delivered (kWh)</h3>
+          <canvas id="chart-stations" height="140"></canvas>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h3 class="text-base font-semibold text-white mb-3">Connector Type Distribution</h3>
+          <canvas id="chart-connectors" height="140"></canvas>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h3 class="text-base font-semibold text-white mb-3">Top 5 High-Consumption Drivers (Subquery)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="text-xs uppercase text-slate-400 bg-slate-800/70">
+                <tr>
+                  <th class="px-3 py-2">Driver</th>
+                  <th class="px-3 py-2">Tier</th>
+                  <th class="px-3 py-2">Sessions</th>
+                  <th class="px-3 py-2">Total kWh</th>
+                  <th class="px-3 py-2">Total Spent</th>
+                </tr>
+              </thead>
+              <tbody id="top-users-tbody" class="divide-y divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SQL Queries & Schema (Viva Demo) -->
+    <section id="tab-viva" class="tab-panel hidden space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h2 class="text-lg font-semibold text-emerald-400 mb-2">3NF Database Schema &amp; 4 SQL Views (schema.sql)</h2>
+        <p class="text-xs text-slate-400 mb-3">6 normalized tables with Primary Keys, Foreign Keys, CHECK constraints, and 4 analytical views.</p>
+        <pre id="viva-schema-code" class="bg-slate-950 border border-slate-800 rounded-lg p-4 text-xs text-slate-300 overflow-x-auto max-h-96 overflow-y-auto"></pre>
+      </div>
+      <div id="viva-queries-container" class="space-y-4"></div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
